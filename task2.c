@@ -137,6 +137,52 @@ void print_incidence_matrix(int **matrix, int n, size_t columns)
     }
 }
 
+int vertex_degree(const int *row, size_t columns)
+{
+    int degree = 0;
+
+    for (size_t j = 0; j < columns; j++) {
+        degree += row[j];
+    }
+
+    return degree;
+}
+
+void print_vertices_by_degree(int **matrix, int n, size_t columns,
+                              int expected_degree, const char *title)
+{
+    int found = 0;
+
+    printf("%s:", title);
+
+    for (int i = 0; i < n; i++) {
+        if (vertex_degree(matrix[i], columns) == expected_degree) {
+            printf(" %d", i + 1);
+            found = 1;
+        }
+    }
+
+    if (!found) {
+        printf(" none");
+    }
+
+    putchar('\n');
+}
+
+void print_graph_properties(int **matrix, int n, size_t columns)
+{
+    printf("\nGraph size (number of edges): %zu\n", columns);
+    puts("\nVertex degrees:");
+
+    for (int i = 0; i < n; i++) {
+        printf("Vertex %d: %d\n", i + 1, vertex_degree(matrix[i], columns));
+    }
+
+    print_vertices_by_degree(matrix, n, columns, 0, "Isolated vertices");
+    print_vertices_by_degree(matrix, n, columns, 1, "Pendant vertices");
+    print_vertices_by_degree(matrix, n, columns, n - 1, "Dominating vertices");
+}
+
 int main(void)
 {
     printf("Enter the number of vertices: ");
@@ -175,6 +221,7 @@ int main(void)
 
     build_incidence_matrix(adjacency, incidence, n);
     print_incidence_matrix(incidence, n, columns);
+    print_graph_properties(incidence, n, columns);
 
     free_matrix(incidence, n);
     free_matrix(adjacency, n);
