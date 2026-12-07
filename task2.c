@@ -1,0 +1,183 @@
+﻿#include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+int read_vertex_count(void)
+{
+    char input[64];
+    char *end;
+
+    if (fgets(input, sizeof(input), stdin) == NULL) {
+        return 0;
+    }
+
+    errno = 0;
+    long n = strtol(input, &end, 10);
+
+    if (end == input || errno == ERANGE || n <= 0 || n > INT_MAX) {
+        return 0;
+    }
+
+    while (isspace((unsigned char)*end)) {
+        end++;
+    }
+
+    if (*end != '\0') {
+        return 0;
+    }
+
+    return (int)n;
+}
+
+void free_matrix(int **matrix, int rows)
+{
+    for (int i = 0; i < rows; i++) {
+        free(matrix[i]);
+    }
+
+    free(matrix);
+}
+
+int **allocate_matrix(int rows, size_t columns)
+{
+    int **matrix = calloc((size_t)rows, sizeof(*matrix));
+
+    if (matrix != NULL) {
+        for (int i = 0; i < rows; i++) {
+            matrix[i] = columns == 0 ? NULL :
+                calloc(columns, sizeof(*matrix[i]));
+
+            if (columns != 0 && matrix[i] == NULL) {
+                free_matrix(matrix, i);
+                return NULL;
+            }
+        }
+    }
+
+    return matrix;
+}
+
+int read_adjacency_matrix(int **matrix, int n)
+{
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            char cell;
+
+            if (scanf(" %c", &cell) != 1 || (cell != '0' && cell != '1')) {
+                return 0;
+            }
+
+            matrix[i][j] = cell - '0';
+
+            if ((i == j && matrix[i][j] != 0) ||
+                (i > j && matrix[i][j] != matrix[j][i])) {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+size_t count_edges(int **adjacency, int n)
+{
+    size_t count = 0;
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (adjacency[i][j] == 1) {
+                count++;
+            }
+        }
+    }
+
+    return count;
+}
+
+void build_incidence_matrix(int **adjacency, int **incidence, int n)
+{
+    size_t column = 0;
+
+    for (int i = 0; i < n; i++) {
+        for (int j = i + 1; j < n; j++) {
+            if (adjacency[i][j] == 1) {
+                incidence[i][column] = 1;
+                incidence[j][column] = 1;
+                column++;
+            }
+        }
+    }
+}
+
+void print_incidence_matrix(int **matrix, int n, size_t columns)
+{
+    puts("\nIncidence matrix (rows: vertices, columns: edges):");
+
+    if (columns == 0) {
+        puts("The matrix has no columns because the graph has no edges.");
+        return;
+    }
+
+    printf("     ");
+    for (size_t j = 0; j < columns; j++) {
+        printf("%4zu", j + 1);
+    }
+    putchar('\n');
+
+    for (int i = 0; i < n; i++) {
+        printf("%4d ", i + 1);
+
+        for (size_t j = 0; j < columns; j++) {
+            printf("%4d", matrix[i][j]);
+        }
+
+        putchar('\n');
+    }
+}
+
+int main(void)
+{
+    printf("Enter the number of vertices: ");
+    fflush(stdout);
+
+    int n = read_vertex_count();
+
+    if (n == 0) {
+        fprintf(stderr, "The number of vertices must be a positive integer.\n");
+        return EXIT_FAILURE;
+    }
+
+    int **adjacency = allocate_matrix(n, (size_t)n);
+
+    if (adjacency == NULL) {
+        fprintf(stderr, "Memory allocation error.\n");
+        return EXIT_FAILURE;
+    }
+
+    puts("Enter the adjacency matrix using 0 and 1:");
+
+    if (!read_adjacency_matrix(adjacency, n)) {
+        fprintf(stderr, "Invalid adjacency matrix.\n");
+        free_matrix(adjacency, n);
+        return EXIT_FAILURE;
+    }
+
+    size_t columns = count_edges(adjacency, n);
+    int **incidence = allocate_matrix(n, columns);
+
+    if (incidence == NULL) {
+        fprintf(stderr, "Memory allocation error.\n");
+        free_matrix(adjacency, n);
+        return EXIT_FAILURE;
+    }
+
+    build_incidence_matrix(adjacency, incidence, n);
+    print_incidence_matrix(incidence, n, columns);
+
+    free_matrix(incidence, n);
+    free_matrix(adjacency, n);
+
+    return 0;
+}
