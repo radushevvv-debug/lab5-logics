@@ -4,19 +4,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-int read_vertex_count(void)
+int read_vertex_count(FILE *input)
 {
-    char input[64];
+    char line[64];
     char *end;
 
-    if (fgets(input, sizeof(input), stdin) == NULL) {
+    if (fgets(line, sizeof(line), input) == NULL) {
         return 0;
     }
 
     errno = 0;
-    long n = strtol(input, &end, 10);
+    long n = strtol(line, &end, 10);
 
-    if (end == input || errno == ERANGE || n <= 0 || n > INT_MAX) {
+    if (end == line || errno == ERANGE || n <= 0 || n > INT_MAX) {
         return 0;
     }
 
@@ -59,13 +59,14 @@ int **allocate_matrix(int rows, size_t columns)
     return matrix;
 }
 
-int read_adjacency_matrix(int **matrix, int n)
+int read_adjacency_matrix(FILE *input, int **matrix, int n)
 {
     for (int i = 0; i < n; i++) {
         for (int j = 0; j < n; j++) {
             char cell;
 
-            if (scanf(" %c", &cell) != 1 || (cell != '0' && cell != '1')) {
+            if (fscanf(input, " %c", &cell) != 1 ||
+                (cell != '0' && cell != '1')) {
                 return 0;
             }
 
@@ -185,13 +186,18 @@ void print_graph_properties(int **matrix, int n, size_t columns)
 
 int main(void)
 {
-    printf("Enter the number of vertices: ");
-    fflush(stdout);
+    FILE *input = fopen("adjacency.txt", "r");
 
-    int n = read_vertex_count();
+    if (input == NULL) {
+        fprintf(stderr, "Could not open adjacency.txt. Run task1 first.\n");
+        return EXIT_FAILURE;
+    }
+
+    int n = read_vertex_count(input);
 
     if (n == 0) {
-        fprintf(stderr, "The number of vertices must be a positive integer.\n");
+        fprintf(stderr, "Invalid vertex count in adjacency.txt.\n");
+        fclose(input);
         return EXIT_FAILURE;
     }
 
@@ -199,13 +205,15 @@ int main(void)
 
     if (adjacency == NULL) {
         fprintf(stderr, "Memory allocation error.\n");
+        fclose(input);
         return EXIT_FAILURE;
     }
 
-    puts("Enter the adjacency matrix using 0 and 1:");
+    int valid_matrix = read_adjacency_matrix(input, adjacency, n);
+    fclose(input);
 
-    if (!read_adjacency_matrix(adjacency, n)) {
-        fprintf(stderr, "Invalid adjacency matrix.\n");
+    if (!valid_matrix) {
+        fprintf(stderr, "Invalid adjacency matrix in adjacency.txt.\n");
         free_matrix(adjacency, n);
         return EXIT_FAILURE;
     }
@@ -220,11 +228,12 @@ int main(void)
     }
 
     build_incidence_matrix(adjacency, incidence, n);
+    printf("Loaded graph from adjacency.txt (%d vertices).\n", n);
     print_incidence_matrix(incidence, n, columns);
     print_graph_properties(incidence, n, columns);
 
     free_matrix(incidence, n);
     free_matrix(adjacency, n);
 
-    return 0;
+    return EXIT_SUCCESS;
 }

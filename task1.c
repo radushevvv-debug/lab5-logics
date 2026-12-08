@@ -4,7 +4,7 @@
 
 int **allocate_matrix(int n)
 {
-    int **matrix = malloc((size_t)n * sizeof(*matrix));
+    int **matrix = calloc((size_t)n, sizeof(*matrix));
 
     if (matrix == NULL) {
         fprintf(stderr, "Memory allocation error\n");
@@ -12,7 +12,7 @@ int **allocate_matrix(int n)
     }
 
     for (int i = 0; i < n; i++) {
-        matrix[i] = malloc((size_t)n * sizeof(*matrix[i]));
+        matrix[i] = calloc((size_t)n, sizeof(*matrix[i]));
 
         if (matrix[i] == NULL) {
             for (int j = 0; j < i; j++) {
@@ -40,6 +40,31 @@ void generate_graph(int **matrix, int n)
             matrix[j][i] = edge;
         }
     }
+}
+
+int save_adjacency_matrix(int **matrix, int n)
+{
+    FILE *output = fopen("adjacency.txt", "w");
+
+    if (output == NULL) {
+        return 0;
+    }
+
+    fprintf(output, "%d\n", n);
+
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            fprintf(output, "%d%c", matrix[i][j],
+                    j == n - 1 ? '\n' : ' ');
+        }
+    }
+
+    int failed = ferror(output);
+    if (fclose(output) != 0) {
+        return 0;
+    }
+
+    return !failed;
 }
 
 void print_matrix(int **matrix, int n)
@@ -133,8 +158,14 @@ int main(void)
     srand((unsigned int)time(NULL));
 
     int **matrix = allocate_matrix(n);
-
     generate_graph(matrix, n);
+
+    if (!save_adjacency_matrix(matrix, n)) {
+        fprintf(stderr, "Could not save adjacency.txt\n");
+        free_matrix(matrix, n);
+        return EXIT_FAILURE;
+    }
+
     print_matrix(matrix, n);
 
     printf("\nGraph size (number of edges): %zu\n",
@@ -147,16 +178,12 @@ int main(void)
                vertex_degree(matrix[i], n));
     }
 
-    print_vertices_by_degree(matrix, n, 0,
-                             "Isolated vertices");
+    print_vertices_by_degree(matrix, n, 0, "Isolated vertices");
+    print_vertices_by_degree(matrix, n, 1, "Pendant vertices");
+    print_vertices_by_degree(matrix, n, n - 1, "Dominating vertices");
 
-    print_vertices_by_degree(matrix, n, 1,
-                             "Pendant vertices");
-
-    print_vertices_by_degree(matrix, n, n - 1,
-                             "Dominating vertices");
+    printf("\nAdjacency matrix saved to adjacency.txt\n");
 
     free_matrix(matrix, n);
-
-    return 0;
+    return EXIT_SUCCESS;
 }
