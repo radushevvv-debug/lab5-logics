@@ -28,13 +28,33 @@ int **allocate_matrix(int n)
     return matrix;
 }
 
-void generate_graph(int **matrix, int n)
+int read_probability(double *probability)
+{
+    char input[64];
+    char *end;
+
+    if (scanf("%63s", input) != 1) {
+        return 0;
+    }
+
+    double value = strtod(input, &end);
+
+    if (end == input || *end != '\0' || !(value >= 0.0 && value <= 100.0)) {
+        return 0;
+    }
+
+    *probability = value;
+    return 1;
+}
+
+void generate_graph(int **matrix, int n, double probability)
 {
     for (int i = 0; i < n; i++) {
         matrix[i][i] = 0;
 
         for (int j = i + 1; j < n; j++) {
-            int edge = rand() % 2;
+            double random_percent = 100.0 * rand() / ((double)RAND_MAX + 1.0);
+            int edge = random_percent < probability;
 
             matrix[i][j] = edge;
             matrix[j][i] = edge;
@@ -146,6 +166,7 @@ void free_matrix(int **matrix, int n)
 int main(void)
 {
     int n;
+    double probability;
 
     printf("Enter the number of vertices: ");
     fflush(stdout);
@@ -155,10 +176,18 @@ int main(void)
         return EXIT_FAILURE;
     }
 
+    printf("Enter edge probability in percent (0-100): ");
+    fflush(stdout);
+
+    if (!read_probability(&probability)) {
+        fprintf(stderr, "Edge probability must be between 0 and 100\n");
+        return EXIT_FAILURE;
+    }
+
     srand((unsigned int)time(NULL));
 
     int **matrix = allocate_matrix(n);
-    generate_graph(matrix, n);
+    generate_graph(matrix, n, probability);
 
     if (!save_adjacency_matrix(matrix, n)) {
         fprintf(stderr, "Could not save adjacency.txt\n");
